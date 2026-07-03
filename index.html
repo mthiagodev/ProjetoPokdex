@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pokédex Arena Ultimate</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* CSS EMBUTIDO PARA EVITAR ERROS DE CARREGAMENTO DE ARQUIVO */
+        :root {
+            --primary-red: #E3350D;
+            --dark-red: #B32200;
+            --bg-dark: #121212;
+            --surface-dark: #1E1E1E;
+            --text-light: #E0E0E0;
+            --pokedex-screen: #98CBCB;
+            --success-green: #4CAF50;
+            --font-retro: 'Press Start 2P', cursive;
+            --font-sans: 'Roboto', sans-serif;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { background-color: var(--bg-dark); color: var(--text-light); font-family: var(--font-sans); }
+
+        /* Tela de Carregamento */
+        .loading-screen {
+            position: fixed; inset: 0; background: var(--bg-dark);
+            display: flex; justify-content: center; align-items: center; z-index: 9999;
+            transition: opacity 0.5s ease;
+        }
+        .loader-content { text-align: center; }
+        .pokeball-spinner {
+            width: 60px; height: 60px;
+            background: linear-gradient(to bottom, var(--primary-red) 50%, white 50%);
+            border-radius: 50%; border: 4px solid #000;
+            animation: spin 1s linear infinite; margin: 0 auto 20px; position: relative;
+        }
+        .pokeball-spinner::after {
+            content: ''; position: absolute; width: 14px; height: 14px;
+            background: white; border: 4px solid #000; border-radius: 50%;
+            top: 50%; left: 50%; transform: translate(-50%, -50%);
+        }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        /* Container Principal */
+        .main-container { padding: 20px; max-width: 1200px; margin: 0 auto; }
+        .pokedex-header {
+            background: var(--surface-dark); padding: 20px;
+            border-radius: 12px; border-bottom: 5px solid var(--primary-red); margin-bottom: 30px;
+        }
+        .pokedex-header h1 { font-family: var(--font-retro); font-size: 1.3rem; color: var(--primary-red); margin-bottom: 15px; }
+        .search-filter-container { display: flex; gap: 15px; flex-wrap: wrap; }
+        
+        input, select, button {
+            padding: 12px; border-radius: 6px; border: 1px solid #333;
+            background: #252525; color: white; font-size: 1rem;
+        }
+        input { flex: 1; min-width: 200px; }
+        button { cursor: pointer; background: var(--primary-red); font-weight: bold; border: none; }
+        button:hover { background: var(--dark-red); }
+
+        /* Grid de Cards */
+        .pokemon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 20px; }
+        .pokemon-card {
+            background: var(--surface-dark); border-radius: 8px; padding: 15px;
+            text-align: center; cursor: pointer; transition: transform 0.2s;
+            border: 2px solid transparent;
+        }
+        .pokemon-card:hover { transform: translateY(-5px); border-color: var(--primary-red); }
+        .pokemon-card img { width: 120px; height: 120px; image-rendering: pixelated; }
+
+        /* Modal */
+        .modal {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+            display: flex; justify-content: center; align-items: center;
+            opacity: 0; pointer-events: none; transition: opacity 0.3s ease; z-index: 1000;
+        }
+        .modal.active { opacity: 1; pointer-events: auto; }
+        .modal-content {
+            background: var(--surface-dark); padding: 25px; border-radius: 16px;
+            max-width: 800px; width: 90%; position: relative;
+        }
+        .close-modal { position: absolute; top: 15px; right: 15px; background: transparent; color: white; font-size: 2rem; }
+        .modal-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 25px; }
+        @media(max-width: 768px) { .modal-layout { grid-template-columns: 1fr; } }
+
+        /* Estilo Pokédex */
+        .pokedex-viewer { background: var(--primary-red); padding: 20px; border-radius: 12px; border: 4px solid var(--dark-red); }
+        .screen-border { background: #dedede; padding: 15px 15px 30px; border-radius: 8px; border: 3px solid #555; }
+        .main-screen { background: var(--pokedex-screen); height: 200px; border-radius: 6px; display: flex; justify-content: center; align-items: center; border: 3px inset #555; }
+        .main-screen img { width: 160px; height: 160px; image-rendering: pixelated; }
+
+        /* Painel de Jogo Arena */
+        .battle-arena { background: #000; border: 3px solid #333; padding: 15px; display: flex; flex-direction: column; }
+        .battle-stage { display: flex; flex-direction: column; gap: 20px; background: linear-gradient(to bottom, #87CEEB 60%, #7CFC00 60%); padding: 10px; border-radius: 4px; }
+        .opponent-side { align-self: flex-end; text-align: right; }
+        .player-side { align-self: flex-start; }
+        .status-bar { background: rgba(255,255,255,0.9); color: #000; padding: 5px; font-family: var(--font-retro); font-size: 0.5rem; border-radius: 4px; width: 150px; }
+        .hp-bar { width: 100%; height: 8px; background: #ccc; border-radius: 4px; margin-top: 4px; }
+        .hp-fill { height: 100%; background: var(--success-green); width: 100%; transition: width 0.3s; }
+        .battle-stage img { width: 96px; height: 96px; image-rendering: pixelated; }
+        
+        .battle-log { background: #111; color: #00ff00; font-family: var(--font-retro); font-size: 0.6rem; padding: 10px; height: 60px; margin-top: 10px; border: 1px dashed #444; }
+        .battle-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+        .btn-move { font-family: var(--font-retro); font-size: 0.55rem; padding: 10px; background: #fff; color: #000; border: 2px solid #000; }
+        
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div id="loading-screen" class="loading-screen">
+        <div class="loader-content">
+            <div class="pokeball-spinner"></div>
+            <p style="font-family: var(--font-retro); font-size: 0.8rem;">Acedendo à PokéAPI...</p>
+        </div>
+    </div>
+
+    <main class="main-container">
+        <header class="pokedex-header">
+            <h1>Pokédex Battle Arena</h1>
+            <div class="search-filter-container">
+                <input type="text" id="search-input" placeholder="Escreva o nome do Pokémon...">
+            </div>
+        </header>
+
+        <section class="pokemon-grid" id="pokemon-grid"></section>
+    </main>
+
+    <div id="pokedex-modal" class="modal">
+        <div class="modal-content">
+            <button class="close-modal" id="close-modal">&times;</button>
+            
+            <div class="modal-layout">
+                <div class="pokedex-viewer">
+                    <div class="screen-border">
+                        <div class="main-screen">
+                            <img id="modal-poke-img" src="" alt="Pokémon">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pokedex-info-panel" id="info-panel">
+                    <h2 id="modal-poke-name" style="font-family: var(--font-retro); font-size: 1rem; margin-bottom: 15px;">Pokémon</h2>
+                    <div id="poke-stats" style="margin-bottom: 20px; line-height: 1.6;"></div>
+                    <button id="btn-start-battle" style="width: 100%; padding: 15px;">⚔️ JOGAR COM ESTE CHARACTER</button>
+                </div>
+
+                <div class="battle-arena hidden" id="battle-arena">
+                    <div class="battle-stage">
+                        <div class="opponent-side">
+                            <div class="status-bar">
+                                <span id="enemy-name">INIMIGO</span>
+                                <div class="hp-bar"><div id="enemy-hp" class="hp-fill"></div></div>
+                            </div>
+                            <img id="enemy-sprite" src="">
+                        </div>
+                        <div class="player-side">
+                            <img id="player-sprite" src="">
+                            <div class="status-bar">
+                                <span id="player-name">JOGADOR</span>
+                                <div class="hp-bar"><div id="player-hp" class="hp-fill"></div></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="battle-controls">
+                        <div id="battle-log" class="battle-log">Prepara-te para lutar!</div>
+                        <div class="battle-actions">
+                            <button class="btn-move" data-move="0" id="move-1">ATAQUE 1</button>
+                            <button class="btn-move" data-move="1" id="move-2">ATAQUE 2</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let pokemonList = [];
+        let activePokemon = null;
+        let enemyPokemon = null;
+        let playerHp = 0, playerMaxHp = 0, enemyHp = 0, enemyMaxHp = 0;
+        let playerAttack = 10, enemyAttack = 10;
+
+        // Elementos DOM
+        const pokemonGrid = document.getElementById('pokemon-grid');
+        const searchInput = document.getElementById('search-input');
+        const pokedexModal = document.getElementById('pokedex-modal');
+        const loadingScreen = document.getElementById('loading-screen');
+
+        // Carregar Pokémons da API assim que abrir a página
+        async function loadPokemons() {
+            try {
+                // Carrega os primeiros 30 Pokémons para ser rápido
+                const res = await fetch('https://pokeapi.co/api/v2/pokemon?limit=30');
+                const data = await res.json();
+                
+                // Busca os detalhes de imagem e status de cada um
+                const detailPromises = data.results.map(p => fetch(p.url).then(r => r.json()));
+                pokemonList = await Promise.all(detailPromises);
+                
+                renderGrid(pokemonList);
+                loadingScreen.style.opacity = '0';
+                setTimeout(() => loadingScreen.classList.add('hidden'), 500);
+            } catch (err) {
+                document.querySelector('.loader-content p').innerText = "Erro ao carregar. Verifica a tua internet.";
+                console.error(err);
+            }
+        }
+
+        function renderGrid(list) {
+            pokemonGrid.innerHTML = '';
+            list.forEach(poke => {
+                const card = document.createElement('article');
+                card.className = 'pokemon-card';
+                card.innerHTML = `
+                    <img src="${poke.sprites.front_default}" alt="${poke.name}">
+                    <h3 style="font-size: 0.9rem;">#${poke.id} ${poke.name.toUpperCase()}</h3>
+                `;
+                card.addEventListener('click', () => openDetail(poke));
+                pokemonGrid.appendChild(card);
+            });
+        }
+
+        function openDetail(poke) {
+            activePokemon = poke;
+            pokedexModal.classList.add('active');
+            
+            document.getElementById('modal-poke-img').src = poke.sprites.front_default;
+            document.getElementById('modal-poke-name').textContent = `#${poke.id} ${poke.name.toUpperCase()}`;
+            
+            document.getElementById('poke-stats').innerHTML = poke.stats.map(s => `
+                <div><strong>${s.stat.name.toUpperCase()}:</strong> ${s.base_stat}</div>
+            `).join('');
+
+            document.getElementById('info-panel').classList.remove('hidden');
+            document.getElementById('battle-arena').classList.add('hidden');
+        }
+
+        // Sistema de Jogo (Lógica de Batalha de Turnos)
+        function startBattle() {
+            document.getElementById('info-panel').classList.add('hidden');
+            document.getElementById('battle-arena').classList.remove('hidden');
+
+            // Escolhe um oponente aleatório
+            enemyPokemon = pokemonList[Math.floor(Math.random() * pokemonList.length)];
+
+            // Configura Status iniciais baseados nos dados reais da API
+            playerMaxHp = activePokemon.stats[0].base_stat * 2;
+            playerHp = playerMaxHp;
+            playerAttack = activePokemon.stats[1].base_stat;
+
+            enemyMaxHp = enemyPokemon.stats[0].base_stat * 2;
+            enemyHp = enemyMaxHp;
+            enemyAttack = enemyPokemon.stats[1].base_stat;
+
+            // Renderiza os dados na Arena
+            document.getElementById('player-name').textContent = activePokemon.name.toUpperCase();
+            document.getElementById('player-sprite').src = activePokemon.sprites.back_default || activePokemon.sprites.front_default;
+            
+            document.getElementById('enemy-name').textContent = enemyPokemon.name.toUpperCase();
+            document.getElementById('enemy-sprite').src = enemyPokemon.sprites.front_default;
+
+            document.getElementById('move-1').textContent = activePokemon.moves[0]?.move.name.toUpperCase() || "INVESTIDA";
+            document.getElementById('move-2').textContent = activePokemon.moves[1]?.move.name.toUpperCase() || "ARRANHÃO";
+
+            updateHpBars();
+            document.getElementById('battle-log').innerText = `Um ${enemyPokemon.name.toUpperCase()} selvagem apareceu! É a tua vez!`;
+            toggleMoveButtons(true);
+        }
+
+        function handlePlayerAttack(moveIndex) {
+            toggleMoveButtons(false);
+            const moveName = moveIndex === 0 ? document.getElementById('move-1').textContent : document.getElementById('move-2').textContent;
+            
+            // Calcula dano do jogador
+            const dmg = Math.floor(Math.random() * (playerAttack / 4)) + 5;
+            enemyHp = Math.max(0, enemyHp - dmg);
+            updateHpBars();
+            
+            document.getElementById('battle-log').innerText = `O teu ${activePokemon.name.toUpperCase()} usou ${moveName}! Deu ${dmg} de dano.`;
+
+            if (enemyHp <= 0) {
+                setTimeout(() => {
+                    document.getElementById('battle-log').innerText = `Ganhaste! O ${enemyPokemon.name.toUpperCase()} desmaiou! 🎉`;
+                }, 1000);
+                return;
+            }
+
+            // Turno do Inimigo após 1.2 segundos
+            setTimeout(() => {
+                const enemyDmg = Math.floor(Math.random() * (enemyAttack / 4)) + 5;
+                playerHp = Math.max(0, playerHp - enemyDmg);
+                updateHpBars();
+                
+                document.getElementById('battle-log').innerText = `${enemyPokemon.name.toUpperCase()} respondeu com um ataque e tirou ${enemyDmg} HP!`;
+
+                if (playerHp <= 0) {
+                    setTimeout(() => {
+                        document.getElementById('battle-log').innerText = `Derrota! O teu Pokémon desmaiou... 😢`;
+                    }, 1000);
+                } else {
+                    toggleMoveButtons(true);
+                }
+            }, 1200);
+        }
+
+        function updateHpBars() {
+            document.getElementById('player-hp').style.width = `${(playerHp / playerMaxHp) * 100}%`;
+            document.getElementById('enemy-hp').style.width = `${(enemyHp / enemyMaxHp) * 100}%`;
+        }
+
+        function toggleMoveButtons(enable) {
+            document.getElementById('move-1').disabled = !enable;
+            document.getElementById('move-2').disabled = !enable;
+        }
+
+        // Event Listeners
+        document.getElementById('close-modal').addEventListener('click', () => pokedexModal.classList.remove('active'));
+        document.getElementById('btn-start-battle').addEventListener('click', startBattle);
+        document.getElementById('move-1').addEventListener('click', () => handlePlayerAttack(0));
+        document.getElementById('move-2').addEventListener('click', () => handlePlayerAttack(1));
+        
+        searchInput.addEventListener('input', (e) => {
+            const query = e.target.value.toLowerCase();
+            const filtered = pokemonList.filter(p => p.name.includes(query));
+            renderGrid(filtered);
+        });
+
+        // Iniciar
+        loadPokemons();
+    </script>
+</body>
+</html>
